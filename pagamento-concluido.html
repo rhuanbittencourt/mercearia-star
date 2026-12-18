@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seu pedido — Mercearia Star</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,Verdana,sans-serif}
+  body{min-height:100vh;display:grid;place-items:center;background:#33322D;padding:20px}
+  .box{background:#fff;border-top:6px solid #FFD21D;border-radius:16px;max-width:420px;width:100%;padding:32px 24px;text-align:center}
+  h1{font-size:1.5rem;color:#33322D;margin-bottom:10px}
+  p{color:#4a5568;line-height:1.5}
+  .btn{display:none;margin-top:22px;padding:14px;background:#FFD21D;color:#33322D;font-weight:700;border-radius:12px;text-decoration:none}
+  .btn.sec{display:block;background:#edf2f7}
+  .btn:focus-visible{outline:3px solid #33322D;outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="box">
+  <h1 id="titulo">Verificando seu pagamento…</h1>
+  <p id="msg">Aguarde um instante.</p>
+  <a id="wa" class="btn" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>
+  <a class="btn sec" style="display:block" href="index.html">Voltar para a loja</a>
+</main>
+<script>
+  const WORKER_URL = "https://mercearia-checkout.rhuanbittencourt22.workers.dev";
+  const WHATS = "5522988098858";
+  const q = new URLSearchParams(location.search);
+  const t = document.getElementById('titulo'), m = document.getElementById('msg'), wa = document.getElementById('wa');
+
+  fetch(WORKER_URL + '/verificar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      order_nsu: q.get('order_nsu'),
+      transaction_nsu: q.get('transaction_nsu'),
+      slug: q.get('slug')
+    })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.pago) {
+      t.textContent = 'Pagamento confirmado!';
+      m.textContent = 'Obrigado pela compra. Envie o comprovante para combinarmos a entrega.';
+      const txt = `Olá! Paguei o pedido ${q.get('order_nsu')}. Comprovante: ${q.get('receipt_url') || ''}`;
+      wa.href = `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
+      wa.style.display = 'block';
+    } else {
+      t.textContent = 'Pagamento ainda não confirmado';
+      m.textContent = 'Se você já pagou, aguarde um minuto e recarregue esta página.';
+    }
+  })
+  .catch(() => {
+    t.textContent = 'Não foi possível verificar agora';
+    m.textContent = 'Fale com a loja pelo WhatsApp para confirmar seu pedido.';
+  });
+</script>
+</body>
+</html>

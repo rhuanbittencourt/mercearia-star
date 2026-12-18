@@ -15,7 +15,6 @@
     <meta property="og:description" content="Faça seu pedido que levo até você! Confira nosso catálogo.">
     <meta property="og:image" content="COLE_O_LINK_DA_IMAGEM_DE_COMPARTILHAMENTO_AQUI.jpg">
     <meta property="og:type" content="website">
-    <title>Mercearia Star - Seu Cradápio Online</title>
 
     <style>
         * {
@@ -76,12 +75,10 @@
             overflow-x: auto;
             padding-bottom: 20px;
             margin-bottom: 25px;
-            
         }
 
         .categorias-nav::-webkit-scrollbar {
             height: 4px;
-            
         }
 
         .categorias-nav::-webkit-scrollbar-thumb {
@@ -378,6 +375,12 @@
             transform: translateY(-2px);
         }
 
+        .btn-whatsapp:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .notificacao {
             position: fixed;
             bottom: 100px;
@@ -618,11 +621,9 @@
         <header id="mainHeader">
             <h1 onclick="contarCliquesTitulo()" style="cursor: pointer; user-select: none;" title="Clique 3x rapidamente para abrir o painel admin">
                 Mercearia Star
-                </h1>
-                <p>Faça seu pedido que levo até você!</p>
-                
-                <!-- 🟢 ADICIONE ESTA LINHA AQUI -->
-                <div id="statusLoja" style="margin-top: 12px; font-weight: 700; font-size: 1rem; display: inline-block; padding: 6px 16px; border-radius: 20px;">Verificando horário...</div>
+            </h1>
+            <p>Faça seu pedido que levo até você!</p>
+            <div id="statusLoja" style="margin-top: 12px; font-weight: 700; font-size: 1rem; display: inline-block; padding: 6px 16px; border-radius: 20px;">Verificando horário...</div>
         </header>
 
         <div class="container">
@@ -654,9 +655,9 @@
                     </div>
                 </div>
 
-                <button class="btn-whatsapp" onclick="enviarWhatsApp()">
-                    <img src="imagens/icone-zap.svg" alt="" width="30px">
-                    Enviar Pedido no WhatsApp
+                <button class="btn-whatsapp" id="btnEnviarWhatsapp" onclick="enviarWhatsApp()">
+                    
+                    Pagar com Pix ou Cartão
                 </button>
             </div>
         </section>
@@ -705,6 +706,7 @@
                 <h3>🔐 Área do Proprietário</h3>
                 <p style="font-size: 0.85rem; color: #666; margin-top: 5px;">Digite sua senha para acessar o painel completo.</p>
             </div>
+            <input type="email" id="inputEmailAdmin" style="width: 100%; padding: 12px; margin-bottom: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; text-align: center;" placeholder="E-mail do proprietário">
             <input type="password" id="inputSenhaAdmin" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; text-align: center;" placeholder="Digite sua senha" onkeypress="tratarTeclaSenha(event)">
             <div class="modal-botoes">
                 <button class="btn-admin btn-admin-secondary" onclick="fecharModalAuth()">Cancelar</button>
@@ -762,19 +764,14 @@
     <!-- SDKs do Firebase -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
     <script>
-
-
-        // Chame a função assim que o script carregar
         verificarHorarioLoja();
-
-        // E configure para checar a cada 1 minuto caso o cliente deixe o site aberto
         setInterval(verificarHorarioLoja, 60000);
 
-
         const numeroWhatsApp = "5522988098858";
-        const senhaAdmin = "1234";
+        const WORKER_URL = "https://mercearia-checkout.seu-usuario.workers.dev";
 
         // CONFIGURAÇÃO DO FIREBASE
         const firebaseConfig = {
@@ -789,6 +786,7 @@
         // Inicializa o Firebase
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
+        const auth = firebase.auth();
 
         // Estado Global
         let state = {
@@ -804,16 +802,14 @@
             state.produtos = [];
             snapshot.forEach((doc) => {
                 let p = doc.data();
-                p.id = doc.id; // O ID gerado pelo Firebase (Texto)
+                p.id = doc.id;
                 state.produtos.push(p);
 
-                // Inicia o carrinho com 0 para novos produtos
                 if (state.carrinho[p.id] === undefined) {
                     state.carrinho[p.id] = 0;
                 }
             });
 
-            // Atualiza toda a tela automaticamente
             renderizarBotoesCategorias();
             renderizarProdutosLoja();
             atualizarResumoCarrinho();
@@ -827,18 +823,14 @@
             const categoriasUnicas = new Set(state.produtos.map(p => p.categoria));
             let listaCategorias = Array.from(categoriasUnicas).sort();
 
-            // 🌟 DEFINA AQUI O NOME EXATOS DA CATEGORIA QUE VOCÊ QUER QUE FIQUE NO TOPO
-            const categoriaDestaque = "Barras de Chocolate"; // Troque pelo nome exato da sua categoria
-
-            // Se essa categoria existir na lista, removemos ela de lá momentaneamente
+            const categoriaDestaque = "Barras de Chocolate";
             listaCategorias = listaCategorias.filter(cat => cat !== categoriaDestaque);
 
-            // E colocamos ela obrigatoriamente na primeira posição ("Todos" continua sendo o primeiro botão geral)
             if (categoriasUnicas.has(categoriaDestaque)) {
                 return ["Todos", categoriaDestaque, ...listaCategorias];
-    }
+            }
 
-    return ["Todos", ...listaCategorias];
+            return ["Todos", ...listaCategorias];
         }
 
         function renderizarBotoesCategorias() {
@@ -873,7 +865,6 @@
                 return;
             }
 
-            // Função auxiliar interna para não repetir o HTML do card
             const gerarCard = (p) => {
                 const qtd = state.carrinho[p.id] || 0;
                 const indisponivel = p.estoque <= 0;
@@ -903,9 +894,8 @@
                 `;
             };
 
-            // ETAPA 1: RENDERIZAR AS CATEGORIAS APENAS COM PRODUTOS EM ESTOQUE
+            // ETAPA 1: CATEGORIAS COM PRODUTOS EM ESTOQUE
             categoriasParaExibir.forEach(categoria => {
-                // Filtra para pegar apenas produtos com estoque > 0
                 const produtosEmEstoque = state.produtos.filter(p => p.categoria === categoria && p.estoque > 0);
 
                 if (produtosEmEstoque.length > 0) {
@@ -929,19 +919,18 @@
                 }
             });
 
-            // ETAPA 2: RENDERIZAR TODOS OS PRODUTOS ESGOTADOS LÁ NO FINAL
-            // Pega produtos esgotados que pertencem às categorias que o usuário está visualizando agora
+            // ETAPA 2: PRODUTOS ESGOTADOS NO FINAL
             const produtosEsgotados = state.produtos.filter(p => categoriasParaExibir.includes(p.categoria) && p.estoque <= 0);
 
             if (produtosEsgotados.length > 0) {
                 const secaoEsgotados = document.createElement("section");
                 secaoEsgotados.className = "secao-categoria";
-                secaoEsgotados.style.marginTop = "50px"; // Espaço extra para separar bem do resto da loja
+                secaoEsgotados.style.marginTop = "50px";
 
                 const tituloEsgotados = document.createElement("h2");
                 tituloEsgotados.className = "titulo-categoria";
                 tituloEsgotados.innerText = "🚫 Produtos Esgotados";
-                tituloEsgotados.style.color = "#a0aec0"; // Uma cor mais neutra
+                tituloEsgotados.style.color = "#a0aec0";
                 tituloEsgotados.style.borderBottomColor = "#4a5568";
                 secaoEsgotados.appendChild(tituloEsgotados);
 
@@ -1014,29 +1003,43 @@
             btn.innerText = painel.classList.contains("recolhido") ? "Ver Itens ▲" : "Ocultar Itens ▼";
         }
 
-        function enviarWhatsApp() {
-            let mensagem = "🛒 *Novo Pedido - Mercearia Star*%0A%0A";
-            let total = 0;
-            let temItens = false;
+        async function enviarWhatsApp() {
+    const itens = [];
+    state.produtos.forEach(p => {
+        const qtd = state.carrinho[p.id] || 0;
+        if (qtd > 0) itens.push({ id: p.id, qtd: qtd });
+    });
 
-            state.produtos.forEach(p => {
-                const qtd = state.carrinho[p.id] || 0;
-                if (qtd > 0) {
-                    temItens = true;
-                    const subtotal = p.preco * qtd;
-                    total += subtotal;
-                    mensagem += `• ${qtd}x ${p.nome} - R$ ${subtotal.toFixed(2).replace('.', ',')}%0A`;
-                }
-            });
+    if (itens.length === 0) {
+        mostrarNotificacao("⚠️ Selecione pelo menos um produto antes de pagar!", false);
+        return;
+    }
 
-            if (!temItens) {
-                mostrarNotificacao("⚠️ Selecione pelo menos um produto antes de enviar!", false);
-                return;
-            }
+    const btn = document.getElementById("btnEnviarWhatsapp");
+    const textoOriginal = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerText = "Abrindo pagamento...";
 
-            mensagem += `%0A💰 *Total do Pedido: R$ ${total.toFixed(2).replace('.', ',')}*`;
-            window.open(`https://wa.me/${numeroWhatsApp}?text=${mensagem}`, '_blank');
+    try {
+        const r = await fetch(WORKER_URL + "/checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ itens })
+        });
+        const d = await r.json();
+        if (d.url) {
+            window.location.href = d.url;
+            return;
         }
+        mostrarNotificacao("❌ " + (d.erro || "Erro ao iniciar o pagamento."), false);
+    } catch (erro) {
+        console.error(erro);
+        mostrarNotificacao("❌ Erro de conexão. Tente novamente!", false);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = textoOriginal;
+    }
+}
 
         function contarCliquesTitulo() {
             state.cliquesTitulo++;
@@ -1053,7 +1056,7 @@
         }
 
         function abrirModalAuth() {
-            if (sessionStorage.getItem("adminAutenticado") === "true") {
+            if (auth.currentUser) {
                 abrirAdminDashboard();
             } else {
                 document.getElementById("modalAdminAuth").style.display = "flex";
@@ -1070,17 +1073,18 @@
             if (e.key === 'Enter') validarSenhaAdmin();
         }
 
-        function validarSenhaAdmin() {
-            const senhaDigitada = document.getElementById("inputSenhaAdmin").value;
-            if (senhaDigitada === senhaAdmin) {
-                sessionStorage.setItem("adminAutenticado", "true");
-                fecharModalAuth();
-                abrirAdminDashboard();
-            } else {
-                mostrarNotificacao("❌ Senha incorreta!", false);
-                document.getElementById("inputSenhaAdmin").value = "";
-            }
-        }
+        async function validarSenhaAdmin() {
+            const email = document.getElementById("inputEmailAdmin").value.trim();
+            const senha = document.getElementById("inputSenhaAdmin").value;
+    try {
+        await auth.signInWithEmailAndPassword(email, senha);
+        fecharModalAuth();
+        abrirAdminDashboard();
+    } catch (e) {
+        mostrarNotificacao("❌ E-mail ou senha incorretos!", false);
+        document.getElementById("inputSenhaAdmin").value = "";
+    }
+}
 
         function abrirAdminDashboard() {
             document.getElementById("storefrontView").style.display = "none";
@@ -1214,39 +1218,28 @@
             }, 3000);
         }
 
-
-
-
-
-
-
-
         function verificarHorarioLoja() {
-    const agora = new Date();
-    const hora = agora.getHours();
-    const minuto = agora.getMinutes();
-    
-    // Transforma a hora atual em minutos totais do dia para facilitar a comparação
-    const minutosAtuais = (hora * 60) + minuto;
-    
-    // Horário de funcionamento: 07:00 (420 min) até 21:30 (1290 min)
-    const abertura = 7 * 60;       // 07:00 = 420 minutos
-    const fechamento = (21 * 60) + 30; // 21:30 = 1290 minutos
+            const agora = new Date();
+            const hora = agora.getHours();
+            const minuto = agora.getMinutes();
+            
+            const minutosAtuais = (hora * 60) + minuto;
+            const abertura = 7 * 60;
+            const fechamento = (21 * 60) + 30;
 
-    const badgeStatus = document.getElementById("statusLoja");
-    if (!badgeStatus) return;
+            const badgeStatus = document.getElementById("statusLoja");
+            if (!badgeStatus) return;
 
-    if (minutosAtuais >= abertura && minutosAtuais <= fechamento) {
-        badgeStatus.innerHTML = "🟢 Aberto agora (Fecha às 21:30)";
-        badgeStatus.style.background = "#28a745";
-        badgeStatus.style.color = "#ffffff";
-    } else {
-        badgeStatus.innerHTML = "🔴 Fechado no momento (Abriremos às 07:00)";
-        badgeStatus.style.background = "#dc3545";
-        badgeStatus.style.color = "#ffffff";
-    }
-}
-
+            if (minutosAtuais >= abertura && minutosAtuais <= fechamento) {
+                badgeStatus.innerHTML = "🟢 Aberto agora (Fecha às 21:30)";
+                badgeStatus.style.background = "#28a745";
+                badgeStatus.style.color = "#ffffff";
+            } else {
+                badgeStatus.innerHTML = "🔴 Fechado no momento (Abriremos às 07:00)";
+                badgeStatus.style.background = "#dc3545";
+                badgeStatus.style.color = "#ffffff";
+            }
+        }
     </script>
 </body>
 </html>
