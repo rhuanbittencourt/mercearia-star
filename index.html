@@ -1009,10 +1009,22 @@ const TIPO_CHAVE_PIX = "Celular";       // <-- Ex: Celular, CPF, CNPJ, E-mail ou
 const WHATS_LOJA_PIX = "5522988098858"; // <-- Número do WhatsApp do lojista (com 55 + DDD)
 
 function abrirModalDadosCliente() {
+    const temItem = state.produtos.some(p => (state.carrinho[p.id] || 0) > 0);
+
+    if (!temItem) {
+        document.getElementById("modalCarrinhoVazio").style.display = "flex";
+        return;
+    }
+
     document.getElementById("etapaDadosCliente").style.display = "block";
     document.getElementById("etapaPixDireto").style.display = "none";
     document.getElementById("modalDadosCliente").style.display = "flex";
 }
+
+function fecharModalCarrinhoVazio() {
+    document.getElementById("modalCarrinhoVazio").style.display = "none";
+}
+
 
 function fecharModalDadosCliente() {
     document.getElementById("modalDadosCliente").style.display = "none";
@@ -1434,6 +1446,22 @@ function confirmarDadosEPagar() {
 
     </div>
 </div>
+
+<!-- Modal de aviso: carrinho vazio -->
+<div id="modalCarrinhoVazio" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 10000; align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #fff; padding: 24px; border-radius: 14px; width: 100%; max-width: 340px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); text-align: center;">
+        <div style="font-size: 2rem; margin-bottom: 8px;">🛒</div>
+        <h3 style="margin: 0 0 8px; color: #1e293b;">Carrinho vazio</h3>
+        <p style="margin: 0 0 18px; font-size: 0.95rem; color: #64748b;">
+            Adicione um item ao carrinho antes de continuar para o pagamento.
+        </p>
+        <button type="button" onclick="fecharModalCarrinhoVazio()"
+            style="width: 100%; padding: 12px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: bold; font-size: 1rem; cursor: pointer;">
+            Entendi
+        </button>
+    </div>
+</div>
+
 
 
 </body>
