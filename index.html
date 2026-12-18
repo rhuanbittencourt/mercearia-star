@@ -1049,6 +1049,9 @@ function validarESalvarDadosCliente() {
     return { nome, whats };
 }
 
+let itensPixPendente = [];
+
+
 function escolherPixDireto() {
     const dados = validarESalvarDadosCliente();
     if (!dados) return;
@@ -1062,12 +1065,15 @@ function escolherPixDireto() {
             const subtotal = (Number(p.preco) || 0) * qtd;
             totalResumo += subtotal;
             itensResumo.push({
+                id: p.id,
                 nome: p.nome,
                 qtd: qtd,
                 subtotal: subtotal.toFixed(2)
             });
         }
     });
+
+    itensPixPendente = itensResumo;
 
     if (itensResumo.length === 0) {
         alert("Adicione pelo menos um produto na sacola.");
@@ -1110,6 +1116,10 @@ function escolherPixDireto() {
     document.getElementById("btnEnviarPedidoPixWhats").href =
         `https://wa.me/${WHATS_LOJA_PIX}?text=${encodeURIComponent(txt)}`;
 
+    document.getElementById("etapaDadosCliente").style.display = "none";
+    document.getElementById("etapaPixDireto").style.display = "block";
+}
+
     document.getElementById("etapaPixDireto").style.display = "block";
 }
 
@@ -1120,6 +1130,38 @@ function copiarChavePix() {
         setTimeout(() => { btn.textContent = "Copiar Chave Pix"; }, 2000);
     });
 }
+
+async function darBaixaEstoquePix() {
+    if (!itensPixPendente || itensPixPendente.length === 0) return;
+
+    const itensParaBaixar = [...itensPixPendente];
+    itensPixPendente = []; // evita baixa dupla se clicar 2 vezes
+
+    try {
+        const batch = db.batch();
+
+        itensParaBaixar.forEach(item => {
+            const prod = state.produtos.find(p => p.id === item.id);
+            const estoqueAtual = prod ? (Number(prod.estoque) || 0) : 0;
+            const novoEstoque = Math.max(0, estoqueAtual - item.qtd);
+
+            const ref = db.collection("produtos").doc(item.id);
+            batch.update(ref, { estoque: novoEstoque });
+        });
+
+        await batch.commit();
+
+        // Limpa o carrinho local depois da baixa
+        state.carrinho = {};
+        atualizarResumoCarrinho();
+        renderizarProdutosLoja();
+
+        fecharModalDadosCliente();
+    } catch (erro) {
+        console.error("Erro ao dar baixa no estoque:", erro);
+    }
+}
+
 
 function confirmarDadosEPagar() {
     const dados = validarESalvarDadosCliente();
@@ -1154,7 +1196,9 @@ function confirmarDadosEPagar() {
                     subtotal: subtotal.toFixed(2)
                 });
             }
-        });
+        }); 
+            
+
 
         const resumoPedido = {
             clienteNome: localStorage.getItem("clienteNomeMercearia") || "",
@@ -1446,7 +1490,7 @@ function confirmarDadosEPagar() {
                 Copiar Chave Pix
             </button>
 
-            <a id="btnEnviarPedidoPixWhats" href="#" target="_blank" rel="noopener"
+            <a id="btnEnviarPedidoPixWhats" href="#" target="_blank" rel="noopener" onclick="darBaixaEstoquePix()"
                 style="display: block; width: 100%; padding: 13px; margin-bottom: 10px; border-radius: 8px; background: #16a34a; color: #fff; font-weight: bold; text-decoration: none; box-sizing: border-box;">
                 Já paguei — Enviar no WhatsApp
             </a>
