@@ -1003,7 +1003,14 @@
             btn.innerText = painel.classList.contains("recolhido") ? "Ver Itens ▲" : "Ocultar Itens ▼";
         }
 
-        function abrirModalDadosCliente() {
+        // Configure aqui os dados do Pix e WhatsApp do lojista
+const CHAVE_PIX_LOJA = "5522988098858"; // <-- Troque pela chave Pix real da loja
+const TIPO_CHAVE_PIX = "Celular";       // <-- Ex: Celular, CPF, CNPJ, E-mail ou Aleatória
+const WHATS_LOJA_PIX = "5522988098858"; // <-- Número do WhatsApp do lojista (com 55 + DDD)
+
+function abrirModalDadosCliente() {
+    document.getElementById("etapaDadosCliente").style.display = "block";
+    document.getElementById("etapaPixDireto").style.display = "none";
     document.getElementById("modalDadosCliente").style.display = "flex";
 }
 
@@ -1011,24 +1018,93 @@ function fecharModalDadosCliente() {
     document.getElementById("modalDadosCliente").style.display = "none";
 }
 
-function confirmarDadosEPagar() {
+function voltarParaEtapaDados() {
+    document.getElementById("etapaPixDireto").style.display = "none";
+    document.getElementById("etapaDadosCliente").style.display = "block";
+}
+
+function validarESalvarDadosCliente() {
     const nome = document.getElementById("inputNomeCliente").value.trim();
     const whats = document.getElementById("inputWhatsCliente").value.trim();
 
     if (!nome || !whats) {
         alert("Preencha seu nome e WhatsApp para continuar.");
+        return null;
+    }
+
+    localStorage.setItem("clienteNomeMercearia", nome);
+    localStorage.setItem("clienteWhatsMercearia", whats);
+    return { nome, whats };
+}
+
+function escolherPixDireto() {
+    const dados = validarESalvarDadosCliente();
+    if (!dados) return;
+
+    const itensResumo = [];
+    let totalResumo = 0;
+
+    state.produtos.forEach(p => {
+        const qtd = state.carrinho[p.id] || 0;
+        if (qtd > 0) {
+            const subtotal = (Number(p.preco) || 0) * qtd;
+            totalResumo += subtotal;
+            itensResumo.push({
+                nome: p.nome,
+                qtd: qtd,
+                subtotal: subtotal.toFixed(2)
+            });
+        }
+    });
+
+    if (itensResumo.length === 0) {
+        alert("Adicione pelo menos um produto na sacola.");
+        fecharModalDadosCliente();
         return;
     }
 
-    // Salva nome e WhatsApp para usar no resumo
-    localStorage.setItem("clienteNomeMercearia", nome);
-    localStorage.setItem("clienteWhatsMercearia", whats);
+    // Atualiza os dados da tela do Pix
+    document.getElementById("valorTotalPixModal").textContent = `R$ ${totalResumo.toFixed(2).replace(".", ",")}`;
+    document.getElementById("tipoChavePixTexto").textContent = TIPO_CHAVE_PIX;
+    document.getElementById("chavePixDisplay").textContent = CHAVE_PIX_LOJA;
+
+    // Monta a mensagem completa do WhatsApp
+    let txt = "⚡ *Novo Pedido via Pix - Mercearia Star*\n\n";
+    txt += `👤 *Cliente:* ${dados.nome}\n`;
+    txt += `📱 *WhatsApp:* ${dados.whats}\n`;
+    txt += `📅 *Data:* ${new Date().toLocaleString("pt-BR")}\n\n`;
+    txt += "🛒 *Itens do pedido:*\n";
+    itensResumo.forEach(item => {
+        txt += `• ${item.qtd}x ${item.nome} — R$ ${item.subtotal}\n`;
+    });
+    txt += `\n💰 *Total:* R$ ${totalResumo.toFixed(2)}\n`;
+    txt += "\nEstou enviando o comprovante do Pix aqui em seguida.";
+
+    document.getElementById("btnEnviarPedidoPixWhats").href =
+        `https://wa.me/${WHATS_LOJA_PIX}?text=${encodeURIComponent(txt)}`;
+
+    // Troca para a tela do Pix
+    document.getElementById("etapaDadosCliente").style.display = "none";
+    document.getElementById("etapaPixDireto").style.display = "block";
+}
+
+function copiarChavePix() {
+    navigator.clipboard.writeText(CHAVE_PIX_LOJA).then(() => {
+        const btn = document.getElementById("btnCopiarPix");
+        btn.textContent = "Chave copiada! ✅";
+        setTimeout(() => { btn.textContent = "Copiar Chave Pix"; }, 2000);
+    });
+}
+
+function confirmarDadosEPagar() {
+    const dados = validarESalvarDadosCliente();
+    if (!dados) return;
 
     fecharModalDadosCliente();
-
-    // Chama a função original que gera o pagamento na InfinitePay
+    // Segue para a InfinitePay (Cartão)
     enviarWhatsApp(true);
 }
+
 
 
             async function enviarWhatsApp(dadosConfirmados = false) {
@@ -1296,30 +1372,69 @@ function confirmarDadosEPagar() {
             }
         }
     </script>
-    <!-- Modal rápido antes do pagamento -->
-<div id="modalDadosCliente" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
-    <div style="background: #fff; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center;">
-        <h3 style="margin: 0 0 8px; color: #1e293b;">Quase lá! 🛒</h3>
-        <p style="margin: 0 0 16px; font-size: 0.9rem; color: #64748b;">Informe seu nome e WhatsApp para identificarmos seu pedido:</p>
 
-        <input type="text" id="inputNomeCliente" placeholder="Seu nome"
-            style="width: 100%; padding: 12px; margin-bottom: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
+    <!-- Modal rápido: Nome + WhatsApp -> Pix direto ou Cartão (InfinitePay) -->
+<div id="modalDadosCliente" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #fff; padding: 24px; border-radius: 14px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); text-align: center;">
+        
+        <!-- Etapa 1: Dados rápidos + escolha da forma de pagamento -->
+        <div id="etapaDadosCliente">
+            <h3 style="margin: 0 0 6px; color: #1e293b;">Finalizar Pedido 🛒</h3>
+            <p style="margin: 0 0 16px; font-size: 0.9rem; color: #64748b;">Informe seu nome e WhatsApp e escolha como pagar:</p>
 
-        <input type="tel" id="inputWhatsCliente" placeholder="Seu WhatsApp (com DDD)"
-            style="width: 100%; padding: 12px; margin-bottom: 16px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
+            <input type="text" id="inputNomeCliente" placeholder="Seu nome"
+                style="width: 100%; padding: 12px; margin-bottom: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
 
-        <div style="display: flex; gap: 10px;">
+            <input type="tel" id="inputWhatsCliente" placeholder="Seu WhatsApp (com DDD)"
+                style="width: 100%; padding: 12px; margin-bottom: 16px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
+
+            <button type="button" onclick="escolherPixDireto()"
+                style="width: 100%; padding: 13px; margin-bottom: 10px; border: none; border-radius: 8px; background: #16a34a; color: #fff; font-weight: bold; font-size: 1rem; cursor: pointer;">
+                Pagar com Pix (Rápido)
+            </button>
+
+            <button type="button" onclick="confirmarDadosEPagar()"
+                style="width: 100%; padding: 13px; margin-bottom: 10px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: bold; font-size: 1rem; cursor: pointer;">
+                Pagar com Cartão
+            </button>
+
             <button type="button" onclick="fecharModalDadosCliente()"
-                style="flex: 1; padding: 12px; border: none; border-radius: 8px; background: #e2e8f0; color: #334155; font-weight: bold; cursor: pointer;">
+                style="width: 100%; padding: 10px; border: none; border-radius: 8px; background: transparent; color: #64748b; font-weight: 600; cursor: pointer;">
                 Cancelar
             </button>
-            <button type="button" onclick="confirmarDadosEPagar()"
-                style="flex: 1; padding: 12px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: bold; cursor: pointer;">
-                Continuar
+        </div>
+
+        <!-- Etapa 2: Tela do Pix Copia e Cola -->
+        <div id="etapaPixDireto" style="display: none;">
+            <h3 style="margin: 0 0 6px; color: #16a34a;">Pague com Pix ⚡</h3>
+            <p style="margin: 0 0 12px; font-size: 0.9rem; color: #475569;">
+                Valor total: <strong id="valorTotalPixModal" style="color: #0f172a; font-size: 1.1rem;">R$ 0,00</strong>
+            </p>
+
+            <div style="background: #f1f5f9; border: 1px dashed #94a3b8; border-radius: 8px; padding: 12px; margin-bottom: 10px; text-align: left;">
+                <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 4px;">Chave Pix (<span id="tipoChavePixTexto">Celular/CNPJ/E-mail</span>):</div>
+                <div id="chavePixDisplay" style="font-weight: bold; color: #0f172a; word-break: break-all; font-size: 0.95rem;"></div>
+            </div>
+
+            <button type="button" onclick="copiarChavePix()" id="btnCopiarPix"
+                style="width: 100%; padding: 11px; margin-bottom: 12px; border: 2px solid #0f172a; border-radius: 8px; background: #fff; color: #0f172a; font-weight: bold; cursor: pointer;">
+                Copiar Chave Pix
+            </button>
+
+            <a id="btnEnviarPedidoPixWhats" href="#" target="_blank" rel="noopener"
+                style="display: block; width: 100%; padding: 13px; margin-bottom: 10px; border-radius: 8px; background: #16a34a; color: #fff; font-weight: bold; text-decoration: none; box-sizing: border-box;">
+                Já paguei — Enviar no WhatsApp
+            </a>
+
+            <button type="button" onclick="voltarParaEtapaDados()"
+                style="width: 100%; padding: 10px; border: none; border-radius: 8px; background: transparent; color: #64748b; font-weight: 600; cursor: pointer;">
+                Voltar
             </button>
         </div>
+
     </div>
 </div>
+
 
 </body>
 </html>
