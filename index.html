@@ -1081,22 +1081,35 @@ function escolherPixDireto() {
     document.getElementById("chavePixDisplay").textContent = CHAVE_PIX_LOJA;
 
     // Monta a mensagem completa do WhatsApp
-    let txt = "⚡ *Novo Pedido via Pix - Mercearia Star*\n\n";
+        // Monta a mensagem formatada do WhatsApp (Pix)
+    const fmtBRL = (valor) => Number(valor).toFixed(2).replace(".", ",");
+
+    let txt = `╭━━━━━━━━━━━━━━━━━━━━╮\n`;
+    txt += `   ⭐ *MERCEARIA STAR* ⭐\n`;
+    txt += `      _Novo Pedido via Pix_\n`;
+    txt += `╰━━━━━━━━━━━━━━━━━━━━╯\n\n`;
+
     txt += `👤 *Cliente:* ${dados.nome}\n`;
     txt += `📱 *WhatsApp:* ${dados.whats}\n`;
     txt += `📅 *Data:* ${new Date().toLocaleString("pt-BR")}\n\n`;
-    txt += "🛒 *Itens do pedido:*\n";
+
+    txt += `━━━━━━━━━━━━━━━━━━━━\n`;
+    txt += `🛒 *ITENS DO PEDIDO*\n`;
+    txt += `━━━━━━━━━━━━━━━━━━━━\n`;
     itensResumo.forEach(item => {
-        txt += `• ${item.qtd}x ${item.nome} — R$ ${item.subtotal}\n`;
+        txt += `▪️ *${item.qtd}x* ${item.nome}\n`;
+        txt += `     _R$ ${fmtBRL(item.subtotal)}_\n`;
     });
-    txt += `\n💰 *Total:* R$ ${totalResumo.toFixed(2)}\n`;
-    txt += "\nEstou enviando o comprovante do Pix aqui em seguida.";
+
+    txt += `\n━━━━━━━━━━━━━━━━━━━━\n`;
+    txt += `💰 *TOTAL:* *R$ ${fmtBRL(totalResumo)}*\n`;
+    txt += `💳 *Pagamento:* Pix (Rápido)\n`;
+    txt += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+    txt += `🧾 _Estou enviando o comprovante do Pix logo abaixo._`;
 
     document.getElementById("btnEnviarPedidoPixWhats").href =
         `https://wa.me/${WHATS_LOJA_PIX}?text=${encodeURIComponent(txt)}`;
 
-    // Troca para a tela do Pix
-    document.getElementById("etapaDadosCliente").style.display = "none";
     document.getElementById("etapaPixDireto").style.display = "block";
 }
 
