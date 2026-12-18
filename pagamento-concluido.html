@@ -19,7 +19,7 @@
 <main class="box">
   <h1 id="titulo">Verificando seu pagamento…</h1>
   <p id="msg">Aguarde um instante.</p>
-  <a id="wa" class="btn" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>
+  <a id="wa" class="btn" target="_blank" rel="noopener">Enviar pedido e comprovante no WhatsApp</a>
   <a class="btn sec" style="display:block" href="index.html">Voltar para a loja</a>
 </main>
 <script>
@@ -27,6 +27,38 @@
   const WHATS = "5522988098858";
   const q = new URLSearchParams(location.search);
   const t = document.getElementById('titulo'), m = document.getElementById('msg'), wa = document.getElementById('wa');
+
+  function montarLinkWhatsApp() {
+    const dadosSalvos = JSON.parse(localStorage.getItem('ultimoPedidoMercearia') || 'null');
+    const orderNsu = q.get('order_nsu') || '';
+    const receiptUrl = q.get('receipt_url') || '';
+
+    let txt = "✅ *Pagamento confirmado - Mercearia Star*\n\n";
+
+    if (dadosSalvos) {
+      if (dadosSalvos.clienteNome) txt += `👤 *Cliente:* ${dadosSalvos.clienteNome}\n`;
+      if (dadosSalvos.clienteWhats) txt += `📱 *WhatsApp:* ${dadosSalvos.clienteWhats}\n`;
+      if (dadosSalvos.data) txt += `📅 *Data:* ${dadosSalvos.data}\n`;
+
+      if (Array.isArray(dadosSalvos.itens) && dadosSalvos.itens.length > 0) {
+        txt += "\n🛒 *Itens do pedido:*\n";
+        dadosSalvos.itens.forEach(item => {
+          txt += `• ${item.qtd}x ${item.nome} — R$ ${item.subtotal}\n`;
+        });
+      }
+
+      if (dadosSalvos.total) {
+        txt += `\n💰 *Total:* R$ ${dadosSalvos.total}\n`;
+      }
+    } else {
+      txt += "Olá! Acabei de concluir o pagamento pelo site.\n";
+    }
+
+    if (orderNsu) txt += `\n🔖 *Pedido:* ${orderNsu}`;
+    if (receiptUrl) txt += `\n🧾 *Comprovante:* ${receiptUrl}`;
+
+    return `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
+  }
 
   fetch(WORKER_URL + '/verificar', {
     method: 'POST',
@@ -41,9 +73,8 @@
   .then(d => {
     if (d.pago) {
       t.textContent = 'Pagamento confirmado!';
-      m.textContent = 'Obrigado pela compra. Envie o comprovante para combinarmos a entrega.';
-      const txt = `Olá! Paguei o pedido ${q.get('order_nsu')}. Comprovante: ${q.get('receipt_url') || ''}`;
-      wa.href = `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
+      m.textContent = 'Obrigado pela compra. Clique abaixo para enviar seu pedido e o comprovante no WhatsApp.';
+      wa.href = montarLinkWhatsApp();
       wa.style.display = 'block';
     } else {
       t.textContent = 'Pagamento ainda não confirmado';

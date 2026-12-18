@@ -1003,12 +1003,67 @@
             btn.innerText = painel.classList.contains("recolhido") ? "Ver Itens ▲" : "Ocultar Itens ▼";
         }
 
-        async function enviarWhatsApp() {
-    const itens = [];
-    state.produtos.forEach(p => {
-        const qtd = state.carrinho[p.id] || 0;
-        if (qtd > 0) itens.push({ id: p.id, qtd: qtd });
-    });
+        function abrirModalDadosCliente() {
+    document.getElementById("modalDadosCliente").style.display = "flex";
+}
+
+function fecharModalDadosCliente() {
+    document.getElementById("modalDadosCliente").style.display = "none";
+}
+
+function confirmarDadosEPagar() {
+    const nome = document.getElementById("inputNomeCliente").value.trim();
+    const whats = document.getElementById("inputWhatsCliente").value.trim();
+
+    if (!nome || !whats) {
+        alert("Preencha seu nome e WhatsApp para continuar.");
+        return;
+    }
+
+    // Salva nome e WhatsApp para usar no resumo
+    localStorage.setItem("clienteNomeMercearia", nome);
+    localStorage.setItem("clienteWhatsMercearia", whats);
+
+    fecharModalDadosCliente();
+
+    // Chama a função original que gera o pagamento na InfinitePay
+    enviarWhatsApp(true);
+}
+
+
+            async function enviarWhatsApp(dadosConfirmados = false) {
+        if (!dadosConfirmados) {
+            abrirModalDadosCliente();
+            return;
+        }
+
+        const itens = [];
+        const itensResumo = [];
+        let totalResumo = 0;
+
+        state.produtos.forEach(p => {
+            const qtd = state.carrinho[p.id] || 0;
+            if (qtd > 0) {
+                itens.push({ id: p.id, qtd: qtd });
+                const subtotal = (Number(p.preco) || 0) * qtd;
+                totalResumo += subtotal;
+                itensResumo.push({
+                    nome: p.nome,
+                    qtd: qtd,
+                    subtotal: subtotal.toFixed(2)
+                });
+            }
+        });
+
+        const resumoPedido = {
+            clienteNome: localStorage.getItem("clienteNomeMercearia") || "",
+            clienteWhats: localStorage.getItem("clienteWhatsMercearia") || "",
+            itens: itensResumo,
+            total: totalResumo.toFixed(2),
+            data: new Date().toLocaleString("pt-BR")
+        };
+        localStorage.setItem("ultimoPedidoMercearia", JSON.stringify(resumoPedido));
+
 
     if (itens.length === 0) {
         mostrarNotificacao("⚠️ Selecione pelo menos um produto antes de pagar!", false);
@@ -1241,5 +1296,30 @@
             }
         }
     </script>
+    <!-- Modal rápido antes do pagamento -->
+<div id="modalDadosCliente" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #fff; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center;">
+        <h3 style="margin: 0 0 8px; color: #1e293b;">Quase lá! 🛒</h3>
+        <p style="margin: 0 0 16px; font-size: 0.9rem; color: #64748b;">Informe seu nome e WhatsApp para identificarmos seu pedido:</p>
+
+        <input type="text" id="inputNomeCliente" placeholder="Seu nome"
+            style="width: 100%; padding: 12px; margin-bottom: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
+
+        <input type="tel" id="inputWhatsCliente" placeholder="Seu WhatsApp (com DDD)"
+            style="width: 100%; padding: 12px; margin-bottom: 16px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box;">
+
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="fecharModalDadosCliente()"
+                style="flex: 1; padding: 12px; border: none; border-radius: 8px; background: #e2e8f0; color: #334155; font-weight: bold; cursor: pointer;">
+                Cancelar
+            </button>
+            <button type="button" onclick="confirmarDadosEPagar()"
+                style="flex: 1; padding: 12px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: bold; cursor: pointer;">
+                Continuar
+            </button>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>
