@@ -767,11 +767,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
     <script>
+
+        // ================================
+        // CONFIGURAÇÕES DA LOJA (EDITAR AQUI)
+        // ================================
+        const CONFIG_LOJA = {
+            nome: "Mercearia Star",
+            whats: "5522988098858",
+            chavePix: "5522988098858",
+            tipoChavePix: "Celular",
+            workerUrl: "https://mercearia-checkout.rhuanbittencourt22.workers.dev",
+            horarioAbre: "07:00",
+            horarioFecha: "21:30"
+        };
+
+        // Mantém os nomes antigos funcionando no restante do código
+        const numeroWhatsApp = CONFIG_LOJA.whats;
+        const WORKER_URL = CONFIG_LOJA.workerUrl;
+        const CHAVE_PIX_LOJA = CONFIG_LOJA.chavePix;
+        const TIPO_CHAVE_PIX = CONFIG_LOJA.tipoChavePix;
+        const WHATS_LOJA_PIX = CONFIG_LOJA.whats;
+        
+
         verificarHorarioLoja();
         setInterval(verificarHorarioLoja, 60000);
-
-        const numeroWhatsApp = "5522988098858";
-        const WORKER_URL = "https://mercearia-checkout.rhuanbittencourt22.workers.dev";
 
         // CONFIGURAÇÃO DO FIREBASE
         const firebaseConfig = {
@@ -1003,10 +1022,7 @@
             btn.innerText = painel.classList.contains("recolhido") ? "Ver Itens ▲" : "Ocultar Itens ▼";
         }
 
-        // Configure aqui os dados do Pix e WhatsApp do lojista
-const CHAVE_PIX_LOJA = "5522988098858"; // <-- Troque pela chave Pix real da loja
-const TIPO_CHAVE_PIX = "Celular";       // <-- Ex: Celular, CPF, CNPJ, E-mail ou Aleatória
-const WHATS_LOJA_PIX = "5522988098858"; // <-- Número do WhatsApp do lojista (com 55 + DDD)
+    
 
 function abrirModalDadosCliente() {
     const temItem = state.produtos.some(p => (state.carrinho[p.id] || 0) > 0);
